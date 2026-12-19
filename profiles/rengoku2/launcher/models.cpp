@@ -290,6 +290,26 @@ std::optional<Model> ModelLibrary::load_level(const ModelEntry &entry, std::stri
         std::string ignored;
         if (std::optional<Model> shadow = load(entries_[entry.shadow], ignored)) merge(*model, std::move(*shadow), 1);
     }
+    // The sky: no model carries it. The floor's scene keeps it as a picture of its own
+    // ("map_8f_skybox"...) that none of the models uses, and the game draws it behind the level.
+    if (model) {
+        const auto used = [&](const std::string &name) {
+            return std::any_of(model->texture_names.begin(), model->texture_names.end(),
+                               [&](const std::string &texture) { return texture.rfind(name, 0) == 0; });
+        };
+        for (const auto &[name, picture] : pictures_) {
+            if (picture.number != entry.number || name.find("sky") == std::string::npos || used(name)) continue;
+            const ArchiveEntry *file = archive_.find(picture.number);
+            if (file == nullptr) continue;
+            const std::vector<std::uint8_t> gim = archive_.read(*file, picture.offset, picture.size);
+            if (std::optional<Image> image = decode_gim(gim.data(), gim.size())) {
+                model->sky = static_cast<int>(model->textures.size());
+                model->textures.push_back(std::move(*image));
+                model->texture_names.push_back(name);
+                break;
+            }
+        }
+    }
     return model;
 }
 
@@ -311,6 +331,31 @@ void render_model(const Model &model, const ModelView &view, int width, int heig
                 p[2] = static_cast<std::uint8_t>(70 + 40 * t), p[3] = 255;
             }
         }
+    // The floor's sky, when shown: a band of its picture all around, as far as can be,
+    // that turns with the camera (and tilts only a little: the viewer looks down on the level).
+    if (view.sky && view.stand && model.sky >= 0 && model.sky < static_cast<int>(model.textures.size()) &&
+        !model.textures[model.sky].rgba.empty()) {
+        const Image &picture = model.textures[model.sky];
+        const float lens = static_cast<float>(std::min(width, height)) * 0.66f;
+        const float tilt = view.pitch * 0.25f, ct = std::cos(tilt), st = std::sin(tilt);
+        constexpr float kAround = 4.f;  // the picture repeats four times around
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) {
+                // The ray through this pixel, turned as the camera is.
+                const float rx = (static_cast<float>(x) - width * 0.5f) / lens, ry = (height * 0.5f - static_cast<float>(y)) / lens;
+                const float dy = ry * ct + st, dz = -ry * st + ct;  // looking along +z, tilted down by `tilt`
+                const float heading = std::atan2(rx, dz) - view.yaw;
+                const float up = std::atan2(dy, std::sqrt(rx * rx + dz * dz));  // radians above the horizon
+                float u = heading / 6.2831853f * kAround;
+                u -= std::floor(u);
+                const float v = std::clamp(0.5f - up / 1.2f, 0.f, 1.f);  // the picture spans about +-35 degrees
+                const int tx = std::min(picture.width - 1, static_cast<int>(u * picture.width));
+                const int ty = std::min(picture.height - 1, static_cast<int>(v * picture.height));
+                const std::uint8_t *t = &picture.rgba[(static_cast<std::size_t>(ty) * picture.width + tx) * 4u];
+                std::uint8_t *p = &rgba[(static_cast<std::size_t>(y) * width + x) * 4u];
+                p[0] = t[0], p[1] = t[1], p[2] = t[2], p[3] = 255;
+            }
+    }
     float centre[3], radius = 0.f;
     for (int a = 0; a < 3; ++a) {
         centre[a] = (model.min[a] + model.max[a]) * 0.5f;

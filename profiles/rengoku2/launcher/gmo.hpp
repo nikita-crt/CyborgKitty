@@ -89,6 +89,7 @@ struct Model {
     std::vector<std::array<float, 3>> raw;  // per vertex, before the bones
     bool skinned = false;                   // some vertex blends several bones
     std::vector<Animation> animations;
+    int sky = -1;                           // levels: the floor's sky picture (into textures); -1 = none
 };
 
 // A texture by its name ("map_wall02.tm2" asks for "map_wall02") and its place among the model's textures.

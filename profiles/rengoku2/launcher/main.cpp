@@ -564,6 +564,7 @@ bool Window::open() {
     SDL_Rect screen{0, 0, 1280, 800};
     SDL_GetDisplayUsableBounds(0, &screen);
     scale_ = std::max(1.f, std::min(static_cast<float>(screen.h) / 900.f, 2.5f));
+    if (const char *shot_scale = std::getenv("CYBORGKITTY_SHOT_SCALE")) scale_ = std::clamp(std::strtof(shot_scale, nullptr), 1.f, 3.f);  // tests
     window_ = SDL_CreateWindow("Cyborg Kitty", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                static_cast<int>(900 * scale_), static_cast<int>(560 * scale_), SDL_WINDOW_RESIZABLE);
     if (window_ != nullptr) renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_PRESENTVSYNC);
@@ -1776,6 +1777,7 @@ void Window::levels_tab() {
         level_view_.pitch = 0.75f, level_view_.zoom = 1.25f, level_view_.stand = true;
         level_view_.textured = kept.textured, level_view_.lighting = kept.lighting, level_view_.hidden = kept.hidden;
         level_view_.bright = kept.bright;
+        level_view_.sky = kept.sky;
         model_dirty_ = true;
     }
     const ImGuiViewport *view = ImGui::GetMainViewport();
@@ -1805,6 +1807,15 @@ void Window::levels_tab() {
         bool changed = false;
         bool shadow = (level_view_.hidden & 2u) == 0u;
         if (ImGui::Checkbox("Shadow", &shadow)) level_view_.hidden ^= 2u, changed = true;
+        ImGui::SameLine();
+        // The sky the floor came with: only some floors have one.
+        const bool has_sky = level_->sky >= 0;
+        ImGui::BeginDisabled(!has_sky);
+        changed |= ImGui::Checkbox("Sky", &level_view_.sky);
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayNormal))
+            ImGui::SetTooltip(has_sky ? "The sky this floor came with, behind it as in the game."
+                                      : "This floor has no sky on the disc.");
         ImGui::SetItemTooltip("The level's shadow: a second model the game lays over it, darkening.");
         ImGui::SameLine();
         changed |= ImGui::Checkbox("Textures", &level_view_.textured);
@@ -1827,6 +1838,7 @@ void Window::levels_tab() {
             level_view_.pitch = 0.75f, level_view_.zoom = 1.25f, level_view_.stand = true;
             level_view_.hidden = kept.hidden, level_view_.textured = kept.textured, level_view_.lighting = kept.lighting;
             level_view_.bright = kept.bright;
+            level_view_.sky = kept.sky;
             changed = true;
         }
         if (ImGui::Button("Export for Blender")) export_model(*level_, name, level_view_.hidden);
@@ -3120,7 +3132,11 @@ int Window::run() {
         text_line_ = {-2, 0};
     }
     if (std::getenv("CYBORGKITTY_SHOT_COLLECTION") != nullptr) scans_open_ = true;
-    if (const char *model = std::getenv("CYBORGKITTY_SHOT_MODELS")) models_open_ = true, shot_model_ = model;
+    if (const char *model = std::getenv("CYBORGKITTY_SHOT_MODELS")) {  // "<name>[,sky]"
+        models_open_ = true;
+        shot_model_ = std::string(model, std::strcspn(model, ","));
+        level_view_.sky = std::strstr(model, ",sky") != nullptr;
+    }
     // CYBORGKITTY_SHOT_HISTORY=<chapter>: the History page at that chapter (from 1).
     if (const char *chapter = std::getenv("CYBORGKITTY_SHOT_HISTORY")) {
         history_open_ = true;

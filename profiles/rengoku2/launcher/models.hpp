@@ -73,6 +73,7 @@ struct ModelView {
     bool stand = false;    // a level: on a light backdrop
     float cut = 1.f;       // levels: leave out what is above this share of the height
     float bright = 1.f;    // the vertices' colours (the levels' baked light) times this
+    bool sky = false;      // levels: the floor's sky (Model::sky) behind it
 };
 // Draws `model` into `rgba` (width x height, RGBA bytes); `posed`: its vertices
 // somewhere else than where the model has them (an animation).
