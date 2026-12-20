@@ -2,6 +2,13 @@
 
 From 0.80.2 down, the entries are Ocean Crab's, the project Cyborg Kitty is forked from.
 
+## 0.3.2 (Cyborg Kitty)
+
+### Added
+- **Frame skip for slow PCs** (F1 › Settings › Graphics › Motion, `[Rendering] FrameSkip`, on by default): when the
+  computer falls behind (e.g. a 2-core laptop), the next frame or two are not drawn, so the game keeps its real speed
+  instead of slowing down. A computer that keeps up never skips. Off while Smooth motion is on.
+
 ## 0.3.1 (Cyborg Kitty)
 
 ### Added
