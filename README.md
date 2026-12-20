@@ -45,15 +45,21 @@ Ocean Crab itself is untouched. Everything specific to Rengoku II lives here, in
   </tr>
   <tr>
     <td><img src="docs/assets/screenshots/rengoku-floor1.jpg" alt="Floor 1: the android in a dark corridor, green enemies ahead"></td>
-    <td><img src="docs/assets/screenshots/rengoku-floor8.jpg" alt="Floor 8: the android in a white room covered in circuit patterns"></td>
+    <td><img src="docs/assets/screenshots/rengoku-floor8.jpg" alt="Floor 8: the android on a stone walkway under a vine-covered arch, clouds behind the glass"></td>
   </tr>
   <tr>
     <td align="center">Floor 1</td>
     <td align="center">Floor 8</td>
   </tr>
+  <tr>
+    <td colspan="2"><img src="docs/assets/screenshots/rengoku-floor8-psp-look.jpg" alt="Floor 8 again with the PSP look: 480x272 sharp pixels, the screen's grid, scanlines and film grain, next to the F1 graphics menu"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Floor 8 made to look like a PSP screen (F1 › Settings › Graphics: 1x, PSP screen grid, effects)</td>
+  </tr>
 </table>
 
-<sub>Captured from Cyborg Kitty at 3× resolution (1440×816) with 4× MSAA.</sub>
+<sub>Title, menu and floor 1 captured at 3× resolution (1440×816) with 4× MSAA.</sub>
 
 > [!IMPORTANT]
 > This repository contains **no game code or assets**. You need your own copy of Rengoku II. The translated code
