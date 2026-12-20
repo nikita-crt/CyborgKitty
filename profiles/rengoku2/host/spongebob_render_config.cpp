@@ -299,6 +299,11 @@ void apply_rendering_key(SpongebobConfiguration &config, const std::string &key,
             warning(config, line, "Rendering.FrameInterpolation expects true/false");
         return;
     }
+    if (key == "frameskip") {
+        if (!parse_bool(value, config.rendering.frame_skip))
+            warning(config, line, "Rendering.FrameSkip expects true/false");
+        return;
+    }
     if (key == "objectdistance") {
         if (!parse_u32(value, 0u, 64u, config.rendering.object_distance_scale))
             warning(config, line, "Rendering.ObjectDistance must be between 0 (same as DrawDistance) and 64");

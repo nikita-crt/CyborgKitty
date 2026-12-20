@@ -173,6 +173,15 @@ void graphics_menu() {
                           "each two, so the screen shows 60. The game itself does not change (it\n"
                           "cannot run faster: everything would move at double speed). Costs about\n"
                           "17 ms of delay and twice the GPU work. Only with the Vulkan window.");
+    if (ImGui::Checkbox("Skip frames when the PC falls behind", &rendering.frame_skip))
+        save_spongebob_setting("Rendering", "FrameSkip", rendering.frame_skip ? "true" : "false");
+    ImGui::SameLine();
+    ImGui::TextDisabled("(live)");
+    if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+        ImGui::SetTooltip("For slow computers (a 2-core laptop). Drawing takes most of the work, so when\n"
+                          "a frame comes late the next one or two are not drawn: the game keeps its real\n"
+                          "speed and the picture moves less smoothly, instead of everything slowing\n"
+                          "down. A computer that keeps up never skips. Off while Smooth motion is on.");
 
     ImGui::SeparatorText("Draw distance");
     ImGui::SetNextItemWidth(200.0f);

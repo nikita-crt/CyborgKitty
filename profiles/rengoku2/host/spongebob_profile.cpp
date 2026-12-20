@@ -442,6 +442,67 @@ bool turbo_skip_next_frame() {
     return true;
 }
 
+// How far the game was behind the wall clock at the last VBlank (0 = on time or
+// ahead). Written by pace_virtual_time_to_wall_clock, read by the frame skip.
+std::int64_t pacing_behind_us = 0;
+// Whether a primitive (a draw) came since the last frame was shown, drawn or skipped:
+// the game draws one frame every 2 VBlanks, so many VBlanks have none.
+bool primitives_since_present = false;
+
+// Frame skip ([Rendering] FrameSkip, on by default; PSPRECOMP_FRAME_SKIP=0|1 forces it).
+// On a slow computer (a 2-core laptop such as a Pentium Gold) drawing is most of
+// the work of a frame: the game logic takes ~1 ms, the drawing ~10. When a frame
+// comes late, not drawing the next one lets the game catch up, so it keeps its
+// real speed and only the picture moves less smoothly (PPSSPP's auto frame skip).
+// The game's display list still runs, only its draws are passed over, like turbo.
+// Off with Smooth motion (it builds the frames in between from consecutive ones).
+bool frame_skip_allowed() {
+    static const int forced = [] {
+        const char *text = std::getenv("PSPRECOMP_FRAME_SKIP");
+        return text == nullptr ? -1 : std::atoi(text) != 0 ? 1 : 0;
+    }();
+    static const bool interpolation_forced = [] {
+        const char *text = std::getenv("PSPRECOMP_INTERPOLATE");
+        return text != nullptr && std::atoi(text) != 0;
+    }();
+    const RenderingConfiguration &rendering = spongebob_render_configuration().rendering;
+    const bool wanted = forced >= 0 ? forced == 1 : rendering.frame_skip;
+    return wanted && !rendering.frame_interpolation && !interpolation_forced && !coop_online();
+}
+
+// Called after each VBlank, with whether the frame since the last one had draws
+// and whether they were skipped: whether the draws of the next frame are skipped.
+bool auto_skip_next_frame(bool had_primitives, bool skipped) {
+    // Late by half a VBlank or more: a frame that missed its VBlank, not timer jitter.
+    constexpr std::int64_t kBehindUs = 8000;
+    // At most 2 frames in a row go undrawn: at 30 fps that still shows 10 a second.
+    constexpr unsigned kMaxSkipsInARow = 2u;
+    static bool skipping = false;
+    static unsigned skips_in_a_row = 0u;
+    static std::uint64_t frames = 0u, skipped_frames = 0u;
+    static const bool log = std::getenv("PSPRECOMP_FRAME_SKIP_LOG") != nullptr;
+    if (!frame_skip_allowed()) {
+        skipping = false;
+        skips_in_a_row = 0u;
+        return false;
+    }
+    if (!had_primitives) return skipping;  // no frame drawn in this VBlank: the decision waits for one
+    ++frames;
+    if (skipped) {
+        ++skipped_frames;
+        ++skips_in_a_row;
+    } else {
+        skips_in_a_row = 0u;
+    }
+    skipping = pacing_behind_us > kBehindUs && skips_in_a_row < kMaxSkipsInARow;
+    if (log && frames % 150u == 0u) {  // ~5 s of game at 30 fps
+        std::cerr << "[frame-skip] skipped " << skipped_frames << " of the last " << 150u
+                  << " frames (behind " << pacing_behind_us / 1000 << " ms)\n";
+        skipped_frames = 0u;
+    }
+    return skipping;
+}
+
 bool execute_ge_list(psprecomp::Runtime &rt, GeListRecord &list) {
     struct JoinVertexJobs { ~JoinVertexJobs() { join_ge_vertex_jobs(); } } join_on_return;
     constexpr std::uint32_t kMaximumCommandsPerRun = 4'000'000u;
@@ -517,6 +578,7 @@ bool execute_ge_list(psprecomp::Runtime &rt, GeListRecord &list) {
             break;
         case kGeCommandPrimitive: {
             ProfileScope prim_scope(frame_profile.ge_prim_ns);
+            primitives_since_present = true;
             if (turbo_skipping_frame) {
                 std::uint32_t next_vertex = 0u, next_index = 0u;
                 if (ge_draw_advance(ge_state.commands, ge_state.vertex_address, ge_state.index_address, data,
@@ -1451,6 +1513,7 @@ void pace_virtual_time_to_wall_clock(std::uint64_t target_us) {
     const auto reanchor = [&] { anchor_virt = virt; anchor_wall = wall; anchored_speed = speed; };
     if (calls++ == 0u || speed != anchored_speed) reanchor();
     const std::int64_t ahead = anchor_wall + (virt - anchor_virt) * 100 / speed - wall;
+    pacing_behind_us = 0;
     if (disabled || game_control().unlimited) {
         reanchor();  // keep the anchor current so enabling later would not stall.
     } else if (cheats().turbo_enabled && cheats().turbo_held) {
@@ -1459,8 +1522,9 @@ void pace_virtual_time_to_wall_clock(std::uint64_t target_us) {
         ProfileScope scope(frame_profile.sleep_ns);
         precise_sleep_until(std::chrono::steady_clock::now() + std::chrono::microseconds(ahead));
         slept_us += static_cast<std::uint64_t>(ahead);
-    } else if (-ahead > kMaxLagUs) {
-        reanchor();  // host too slow (or the game was paused): drop the debt, do not sprint.
+    } else {
+        pacing_behind_us = -ahead;  // late: the frame skip can catch up
+        if (-ahead > kMaxLagUs) reanchor();  // host too slow (or the game was paused): drop the debt, do not sprint.
     }
     if (diag && calls % 300u == 0u) {
         const std::uint64_t now_wall = guest_time_us();
@@ -2226,9 +2290,15 @@ void present_display_frame(psprecomp::Runtime &rt) {
     ge_diag_frame_tick();
     if (display_state.frame_buffer == 0u) return;
     frame_profile_tick();
-    const bool skipped = turbo_skipping_frame;
-    turbo_skipping_frame = turbo_skip_next_frame();
-    if (skipped) {  // turbo: nothing was drawn, keep showing the last frame
+    // A skip lasts until a frame with draws was passed over: a VBlank where the
+    // game drew nothing (it draws every other one, and movies never) shows as usual.
+    const bool had_primitives = primitives_since_present;
+    primitives_since_present = false;
+    const bool skipped = turbo_skipping_frame && had_primitives;
+    const bool auto_skip = auto_skip_next_frame(had_primitives, skipped);
+    const bool turbo_skip = turbo_skip_next_frame();
+    turbo_skipping_frame = turbo_skip || auto_skip;
+    if (skipped) {  // turbo or frame skip: nothing was drawn, keep showing the last frame
         if (ge_gpu_backend_active()) (void)ge_gpu_backend_finish_color_frame(virtual_time_us / kVblankPeriodUs);
         return;
     }
