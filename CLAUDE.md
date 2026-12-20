@@ -128,6 +128,16 @@ funcionaran (nivel en ~2400) ya no sirven.
   medias, liberan texturas viejas y targets sin usar 10 s y reintentan; si no alcanza, bajan MSAA (luego resolución) solo esa
   corrida. Antes salía ruido de colores en los pasillos toda la corrida. Los errores del renderer (`runtime_log_error`) salen
   por consola (5 de cada tipo). **Pruebas en paralelo: máximo 2** igual (gamescope se cuelga con más).
+- **PCs lentas** (2026-12-19, pedido para un Pentium Gold 6405U: 2 núcleos/4 hilos sin AVX, Intel UHD 610, 8 GB). Medido
+  aquí con `taskset -c 0-3` + `PSPRECOMP_FRAME_PROFILE`: por cuadro del juego (30 fps) la lógica cuesta ~2 ms y **dibujar ~10–14**
+  (listas GE ~70 %, cerrar el cuadro de Vulkan ~20 % del hilo principal; muestreo con `gdb -p` en bucle, no hay `perf`). Un
+  CPU ~2× más lento queda justo en los 33 ms, así que se añadió el **salto de cuadros automático** (`[Rendering] FrameSkip`,
+  encendido por defecto, F1 › Graphics › Motion; `PSPRECOMP_FRAME_SKIP=0|1`, `PSPRECOMP_FRAME_SKIP_LOG`): si el pacer va
+  > 8 ms atrasado (`pacing_behind_us`), el siguiente cuadro **con dibujos** no se dibuja (máx. 2 seguidos), con el mismo
+  mecanismo que el turbo (`ge_draw_advance`); un VBlank sin dibujos (películas, el VBlank intermedio) se muestra normal.
+  Apagado con Smooth motion. Probar sin PC lenta: `PSPRECOMP_GAME_SPEED=800` (en el nivel: 65–75 % de la velocidad pedida sin
+  salto, 92–99 % con él; capturas limpias). Lo demás ya estaba listo para 2 núcleos: el motor no usa AVX (solo SSE), el juego
+  se compila con `-march=native` en la PC del usuario, 1 hilo de vértices con ≤ 4 hilos, y por defecto 480×272 sin MSAA.
 - **Efectos gráficos** (F1 › Graphics, solo ventana Vulkan): todos probados en el nivel 1. El mundo de Rengoku mide ~1000×
   el de SpongeBob (near 100, niebla de 64 000 a 768 000; `PSPRECOMP_FOG_LOG`), así que la oclusión ambiental escala por
   `kDepthWorldScale` = 1000 y pide un margen de 0.02 (la profundidad gruesa hacía "rugosos" los pisos planos);

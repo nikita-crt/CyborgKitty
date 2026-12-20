@@ -244,6 +244,7 @@ always safe.
 | Repeat a play session exactly | `PSPRECOMP_INPUT_RECORD=<file>`, then `PSPRECOMP_INPUT_REPLAY=<file>` (the game is deterministic) |
 | Save a frame as an image | `PSPRECOMP_DUMP_FRAME=<folder>` with `PSPRECOMP_DUMP_FRAME_AT=<n>` |
 | Know where time goes | `PSPRECOMP_FRAME_PROFILE=1` |
+| Test the frame skip of slow PCs | `PSPRECOMP_GAME_SPEED=800 PSPRECOMP_FRAME_SKIP_LOG=1` (asks more than the PC can do) |
 | Find who writes an address | `PSPRECOMP_WATCH_WRITE=<address>` |
 
 The full list of variables, with what each one does, is in
