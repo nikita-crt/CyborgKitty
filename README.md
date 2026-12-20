@@ -127,6 +127,40 @@ The PSP's Allegrex CPU code becomes ordinary C++. When the game calls the PSP op
 instead ("high-level emulation"). For example, it opens files from your extracted disc and draws the GE command
 lists with Vulkan.
 
+### Smooth motion (60 fps)
+
+Rengoku II runs at **30 frames per second**: after each frame it waits for two of the PSP screen's refreshes (60 a
+second). Telling it to wait for only one does give 60 fps, but **the whole game then runs twice as fast**, because
+every frame moves the world forward by the same fixed step. We checked it: any given frame is the same picture at 30
+and at 60. PPSSPP's 60 fps patch has the same problem.
+
+So the game keeps running at 30, and the **renderer draws the missing frames itself**:
+
+```
+game frames         N-1                  N                   N+1
+screen (60 Hz)  ──── N-1 ──── ½(N-1,N) ──── N ──── ½(N,N+1) ──── N+1 ──►
+```
+
+1. When the game finishes frame N, the renderer keeps it instead of showing it right away.
+2. On the screen refresh in between, it draws a picture **halfway between N-1 and N**. Each draw in N is paired with
+   the same object in N-1: same texture, same target, same number of vertices, and nearest in the world. Their
+   positions and matrices are averaged. Characters are averaged after their skeleton has posed them, so animations
+   come out smooth too.
+3. On the next refresh it shows N itself, as the game drew it.
+
+Some things are left exactly as the game drew them:
+- **2D and the HUD**: health bar, map and menus.
+- **Camera cuts**: when the camera jumps, there is nothing to blend between.
+- **Menus that already run at 60.**
+- **Effects with nothing to pair**, such as a glow whose texture changes every frame. These follow the camera only.
+
+**Cost.** Pictures arrive ~17 ms later (one refresh), and the graphics card does twice the work. A GTX 1650 still
+holds 60 at 6× resolution with 4× MSAA. The game itself is unchanged: same logic, same timing, same saves.
+
+**Turning it on:** F1 › Settings › Graphics › Motion › *Smooth motion (60 fps)*, or `[Rendering] FrameInterpolation =
+true`. It needs the Vulkan window, and it does not work in split screen. Leave it off on slow computers: there,
+*Skip frames when the PC falls behind* keeps the game at full speed instead, and the two cannot be on together.
+
 ## Building from source
 
 > Linux only for now. You need the same tools as Ocean Crab: CMake 3.20+, Ninja, a C++20 compiler, Vulkan, SDL2 and
