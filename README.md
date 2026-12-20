@@ -34,6 +34,27 @@ recomp, and it reuses Ocean Crab's runtime:
 
 Ocean Crab itself is untouched. Everything specific to Rengoku II lives here, in `profiles/rengoku2`.
 
+<table>
+  <tr>
+    <td><img src="docs/assets/screenshots/rengoku-title.jpg" alt="Title screen: the Rengoku II logo over the robot, with New Game"></td>
+    <td><img src="docs/assets/screenshots/rengoku-menu.jpg" alt="Status menu: the golden android with its head, arms, torso and legs slots"></td>
+  </tr>
+  <tr>
+    <td align="center">Title screen</td>
+    <td align="center">Status menu</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/screenshots/rengoku-floor1.jpg" alt="Floor 1: the android in a dark corridor, green enemies ahead"></td>
+    <td><img src="docs/assets/screenshots/rengoku-floor8.jpg" alt="Floor 8: the android in a white room covered in circuit patterns"></td>
+  </tr>
+  <tr>
+    <td align="center">Floor 1</td>
+    <td align="center">Floor 8</td>
+  </tr>
+</table>
+
+<sub>Captured from Cyborg Kitty at 3× resolution (1440×816) with 4× MSAA.</sub>
+
 > [!IMPORTANT]
 > This repository contains **no game code or assets**. You need your own copy of Rengoku II. The translated code
 > is generated on your machine from your own decrypted EBOOT, and it is never shared.
