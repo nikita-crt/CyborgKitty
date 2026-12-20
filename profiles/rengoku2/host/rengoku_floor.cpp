@@ -56,13 +56,17 @@ const std::array<const char *, 19> kStoryFloors = {
     "Floor 8",
     "Floor 8 boss: Gryphus",
     "Beatrice's meadow (ending)",              // 0x851: the story's last scene
-    "Room behind Primordium's special door",  // 0x864: where door type 11 leads (tagMapGetNextFloor)
+    // 0x864: where transporter type 11 leads (tagMapGetNextFloor), a pad behind Primordium's start room. Its own
+    // geometry (heaven_m09_boss, heaven_road, heaven_Deucalion) and music (BGM_POST_GOD, BGM_GOD): Deucalion,
+    // the AI at the top of H.E.A.V.E.N. A new game cannot use the pad (docs/formats/rengoku2.md, "Cut content?").
+    "Deucalion's room (top of H.E.A.V.E.N.)",
 };
 // H.E.A.V.E.N.-A/B/C (towers 2-4): 33 floors each, a boss every 11 (tables 0x0896C3E4...).
 constexpr std::uint32_t kHeavenFloors = 33u;
 
 std::atomic<std::uint32_t> g_request_tower{0u};  // 0 = no request
 std::atomic<std::uint32_t> g_request_floor{0u};
+std::atomic<std::uint32_t> g_request_room{0u};  // only from PSPRECOMP_FLOOR_AT: rooms other than 0
 std::atomic<std::uint32_t> g_here_tower{0u}, g_here_floor{0u}, g_here_room{0u}, g_here_scene{0u};
 
 std::uint32_t place_block(psprecomp::GuestMemory &mem) {
@@ -70,9 +74,9 @@ std::uint32_t place_block(psprecomp::GuestMemory &mem) {
     return state == 0u ? 0u : state + kPlaceBlock;
 }
 
-// PSPRECOMP_FLOOR_AT=<frame>:<tower>.<floor>[,...]: ask for a floor at that frame (headless tests).
+// PSPRECOMP_FLOOR_AT=<frame>:<tower>.<floor>[.<room>][,...]: ask for a floor at that frame (headless tests).
 void scripted_requests(std::uint64_t frame) {
-    struct Request { std::uint64_t frame; std::uint32_t tower, floor; };
+    struct Request { std::uint64_t frame; std::uint32_t tower, floor, room; };
     static const std::vector<Request> requests = [] {
         std::vector<Request> out;
         const char *text = std::getenv("PSPRECOMP_FLOOR_AT");
@@ -80,9 +84,9 @@ void scripted_requests(std::uint64_t frame) {
         for (std::size_t at = 0u; at < all.size();) {
             const std::size_t end = std::min(all.find(',', at), all.size());
             unsigned long long f = 0u;
-            unsigned tower = 0u, floor = 0u;
-            if (std::sscanf(all.substr(at, end - at).c_str(), "%llu:%u.%u", &f, &tower, &floor) == 3)
-                out.push_back({f, tower, floor});
+            unsigned tower = 0u, floor = 0u, room = 0u;
+            if (std::sscanf(all.substr(at, end - at).c_str(), "%llu:%u.%u.%u", &f, &tower, &floor, &room) >= 3)
+                out.push_back({f, tower, floor, room});
             at = end + 1u;
         }
         return out;
@@ -91,7 +95,7 @@ void scripted_requests(std::uint64_t frame) {
     if (frame == last_frame) return;  // a frame lasts two VBlanks at 30 fps: ask only once
     last_frame = frame;
     for (const Request &r : requests)
-        if (r.frame == frame) floor_request(r.tower, r.floor);
+        if (r.frame == frame) floor_request(r.tower, r.floor), g_request_room = r.room;
 }
 
 void log_place(psprecomp::GuestMemory &mem, std::uint32_t block, std::uint64_t frame) {
@@ -160,15 +164,16 @@ void floor_tick(psprecomp::Runtime &rt, std::uint64_t frame) {
     // Only while walking around, with no other scene on its way (as a door would).
     if (tower != 0u && g_here_scene.load() == kSceneField && mem.load32(block + kNextScene) == 0u) {
         const std::uint32_t floor = g_request_floor.load();
+        const std::uint32_t room = g_request_room.exchange(0u);
         g_request_tower = 0u;
         // What the game's terminal does (0x088BCAA4): the destination, then the fade-out. The
         // fade-out compares it with the current place (0x088BCAD8): another floor or tower goes
         // through scenes 7 and 6, which load that floor's data and start it in room 0.
         mem.store32(block + kGoTower, tower);
         mem.store32(block + kGoFloor, floor);
-        mem.store32(block + kGoRoom, 0u);
+        mem.store32(block + kGoRoom, room);
         mem.store32(block + kNextScene, kSceneFadeOut);
-        std::cerr << "[floor] frame " << frame << ": going to tower " << tower << " floor " << floor << "\n";
+        std::cerr << "[floor] frame " << frame << ": going to tower " << tower << " floor " << floor << " room " << room << "\n";
     }
     if (log) log_place(mem, block, frame);
 }

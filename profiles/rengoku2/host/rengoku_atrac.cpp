@@ -255,7 +255,8 @@ void register_atrac_hle(psprecomp::Runtime &rt) {
             }
             song->has_data = true;
             std::cerr << "[atrac] song id=" << ctx.gpr[4] << " " << (song->codec == kCodecAtrac3 ? "ATRAC3" : "ATRAC3plus")
-                      << " " << song->channels << "ch frame=" << song->frame_bytes << " samples="
+                      << " " << song->channels << "ch riff=" << (file[4] | file[5] << 8u | file[6] << 16u | static_cast<std::uint32_t>(file[7]) << 24u) + 8u
+                      << " bytes frame=" << song->frame_bytes << " samples="
                       << song->end_sample - song->first_sample + 1 << " loop="
                       << (song->loop_end != 0 ? std::to_string(song->loop_start - song->first_sample) + "-" +
                                                     std::to_string(song->loop_end - song->first_sample)
