@@ -2,6 +2,17 @@
 
 From 0.80.2 down, the entries are Ocean Crab's, the project Cyborg Kitty is forked from.
 
+## 0.3.1 (Cyborg Kitty)
+
+### Added
+- **Music volume** in the launcher: a slider next to the Music box (`[Launcher] MusicVolume`, 80 % by default).
+- **Sky in the level viewer**: a floor's own sky panorama (e.g. floor 8) behind the level, turning with the camera. Off by
+  default; greyed out on floors without one.
+
+### Changed
+- **Model and level viewer works with a trackpad**: two-finger scroll turns (Shift moves, Ctrl zooms), a mouse wheel still
+  zooms; Shift/Ctrl + drag move/zoom; arrows and +/- with the pointer over the picture; buttons along the bottom.
+
 ## 0.3.0 (Cyborg Kitty)
 
 ### Added
