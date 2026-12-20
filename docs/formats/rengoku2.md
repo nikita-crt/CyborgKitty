@@ -191,3 +191,32 @@ European release's, ULES00437 v1.00. File 12 is the European title logo (`tlogo_
 
 A save folder, `PSP/SAVEDATA/ULUS10127_DATA0000` (with the underscore: the game opens `ms0:/PSP/SAVEDATA/ULUS10127%s`), with
 `R592D101.BIN`–`R592D108.BIN` (768 bytes each) and `R592D201.BIN`, `R592D202.BIN`. Not decoded yet.
+
+## Cut content? (searched 2026-12-19)
+
+Nothing cut found: every scene, song and boss on the disc has a place in the game.
+
+- **Scenes.** The floor table at `0x0896C398` (126 entries) names all 45 scenes (2112-2156): the tower (0-18), the
+  three H.E.A.V.E.N. towers (19-117, scenes `0x852`-`0x863`, the same rooms reused) and the eight versus arenas
+  `R2_Fight_map01`-`08` (118-125, scenes `0x865`-`0x86C`).
+- **Floor 18 (scene `0x864`)** is Deucalion's room, the top of H.E.A.V.E.N.: geometry no other scene has
+  (`heaven_m09_boss`, a white marble hall with keyhole windows; `heaven_road`; `heaven_Deucalion`), "Door Locked" and
+  three enemies on arrival, and the music `BGM_POST_GOD` then `BGM_GOD` (the Gallery's "Before Deucalion" and
+  "Deucalion" tracks). It is reached by a transporter of type 11: the door-type table at `0x0896C30C` gives types 3-10
+  floors 1, 3 ... 15 (the Primordium's eight pads) and type 11 floor 18. That pad is in the Primordium's scene data
+  (record at file offset `0x93D04` of scene `0x840`, position (1, -899), in a second group after the start room's
+  objects), in an area behind the start room. In a new game it shows but does not respond to the circle button,
+  so it is presumably unlocked by finishing H.E.A.V.E.N. (not verified without such a save).
+  Map object records are 36 bytes: s16 +0 -1, s16 +2 kind (3 transporter, 2 door, 16 ...), three floats (x, y, z),
+  float 1.0, s16 +20 door type, s16 +22 -1, s16 +32 flags (bit 2: usable), s16 +34 number within the floor.
+- **Music.** The 44 songs: the Gallery's Sound Mode lists 25 (file 66), `BGM_VS_1` is the versus music, and the 18
+  `BGM_BGM_R1_*` (the first Rengoku's) play on the H.E.A.V.E.N. floors (heard: `R1_BATTLE_01` on A, `R1_BATTLE_03`
+  on B, `R1_EVENT_02` on C). `[atrac] song ... riff=<bytes>` in the log gives the file by its size.
+- **Bosses.** Files 3136-3154: `BossH01`-`H09` (H.E.A.V.E.N.'s nine), `BossT01`-`T08` (the tower's floors),
+  `BossT09` (Deucalion: parts `W_deu_*`), `BossT10` (not identified yet).
+- **Text.** File 66 also holds the Gallery and what the DLC adds ("Movie: Advertise", "BGM: Arrangement 1-5",
+  "Illustration: GRAM", "Illustration: Immaculate"), and "Rengoku 2 Multiplayer Battle Demo" (the Game Sharing
+  program's name). The "Another Story" chapters name the floors in another order than the game
+  (4 Greed, 5 Lust, 7 Sloth; the game: 4 Sloth, 5 Avarice, 7 Lust).
+
+`PSPRECOMP_FLOOR_AT=<frame>:<tower>.<floor>.<room>` asks for a room too.

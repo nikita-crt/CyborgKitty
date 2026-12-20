@@ -165,7 +165,7 @@ funcionaran (nivel en ~2400) ya no sirven.
   escriben el destino y piden la 9 (`0x088BCAA4`); la 9 lo compara con el lugar actual (`0x088BCAD8`). El selector hace lo
   mismo cuando la escena es 2 sin otra pedida. Torre 1: piso = índice de la tabla `0x0896C398` (archivos `0x840`–`0x851`,
   `0x864`): 0 Primordium, impares 1–15 = pisos 1–8 (`R2_F1_map*`), pares 2–16 = su sala del jefe (`R2_F1_boss`), 17 = prado
-  de Beatrice (final), 18 = destino de la puerta tipo 11 (sin confirmar qué es). Torres 2–4 = H.E.A.V.E.N.-A/B/C, 33 pisos
+  de Beatrice (final), 18 = sala de Deucalion, la cima de H.E.A.V.E.N. (teletransporte tipo 11 detrás de la sala de inicio del Primordium; música `BGM_GOD`; ver "Cut content?" en `docs/formats/rengoku2.md`: no se encontró contenido cortado). Torres 2–4 = H.E.A.V.E.N.-A/B/C, 33 pisos
   (índice i = piso i+1; jefe cada 11). `PSPRECOMP_FLOOR_LOG` imprime cada cambio; `PSPRECOMP_FLOOR_AT=<cuadro>:<torre>.<piso>,...`
   lo prueba en headless (probados 1.2, 1.3, 1.5, 1.15, 1.17, 1.18, 1.0 y 2.0 desde una partida nueva).
 - **El robot y la partida** (`host/rengoku_game.*`, `game_view()`): el jugador es un `GRAM` dentro del estado
