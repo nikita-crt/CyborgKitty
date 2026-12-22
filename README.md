@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/cyborg-kitty.svg" alt="Cyborg Kitty — a cat head, half fur and half metal, with one glowing red robot eye" width="300">
+<img src="docs/assets/cyborg-kitty.png" alt="Cyborg Kitty — hand-drawn cat head, half fur and half metal plate with a glowing red eye" width="320">
 
 # Cyborg Kitty
 
