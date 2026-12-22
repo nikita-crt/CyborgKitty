@@ -46,6 +46,8 @@ struct AdhocStatus {
 // Host (online: with a room code; else on `port`, for the same network or this
 // computer) or join (`target` = address[:port] or a room code). Off closes it.
 void adhoc_set(AdhocMode mode, const std::string &target, bool online, std::uint16_t port = 0u);
+// Update the player's nickname live (shown to peers and sent in beacons).
+void adhoc_set_name(const std::string &name);
 
 constexpr std::uint16_t kAdhocDefaultPort = 27313u;
 

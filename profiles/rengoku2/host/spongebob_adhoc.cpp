@@ -68,6 +68,10 @@ constexpr std::uint16_t kDefaultPort = kAdhocDefaultPort;
 constexpr std::uint32_t kMagic = 0x4841434Fu;  // "OCAH"
 constexpr std::uint8_t kVersion = 2u;  // 2: PTP and game mode (Cyborg Kitty)
 
+#ifndef CYBORGKITTY_VERSION
+#define CYBORGKITTY_VERSION "dev"
+#endif
+
 // sceNetAdhoc error codes.
 constexpr std::uint32_t kErrorWouldBlock = 0x80410709u;
 constexpr std::uint32_t kErrorTimeout = 0x80410715u;
@@ -214,7 +218,7 @@ struct State {
     std::optional<Endpoint> public_endpoint;
     std::future<std::vector<Endpoint>> resolving;
     std::future<RoomReply> request;
-    Clock::time_point step_at{}, last_stun{}, last_poll{};
+    Clock::time_point step_at{}, ready_at{}, last_stun{}, last_poll{};
     // This game, as the PSP sees it.
     Mac mac{};
     Group group{};
@@ -520,8 +524,8 @@ void room_poll(State &s) {
         if (s.public_endpoint) endpoints = endpoint_text(*s.public_endpoint);
         if (const auto lan = local_address()) endpoints += (endpoints.empty() ? "" : ",") + endpoint_text({*lan, htons(port)});
         const std::string self = "eps=" + endpoints + "&port=" + std::to_string(port);
-        // Its own "version": a mini games room is not a co-op one.
-        const std::string who = "v=" + url_encode(std::string(OCEANCRAB_VERSION) + "+mini") + "&name=" + url_encode(s.name) + "&";
+        // Its own "version": Cyborg Kitty (protocol v2) rooms are separate from Ocean Crab's.
+        const std::string who = "v=" + url_encode("ck-" + std::string(CYBORGKITTY_VERSION)) + "&name=" + url_encode(s.name) + "&";
         const std::string path = s.mode == AdhocMode::Host ? "/host?" + who + self : "/join?code=" + s.code + "&" + who + self;
         s.request = std::async(std::launch::async, [path] { return room_request(path); });
         s.room_step = RoomStep::Registering;
@@ -539,13 +543,20 @@ void room_poll(State &s) {
             s.host_candidates = parse_endpoints(reply.get("host"));
             if (s.host_candidates.empty()) return room_failed(s, "The room server gave no address for the host.");
             std::cerr << "[adhoc] room: the host is at " << reply.get("host") << "\n";
+            s.last_beacon = {};  // punch immediately on the next tick
         }
         s.room_step = RoomStep::Ready;
+        s.ready_at = now;
         s.last_poll = now;
         return;
     }
     case RoomStep::Ready:
-        if (s.mode != AdhocMode::Host) return;
+        if (s.mode != AdhocMode::Host) {
+            if (!s.host_at && s.error.empty() && now - s.ready_at > std::chrono::seconds(15))
+                s.error = "Could not reach the host: one of your networks may block direct UDP connections "
+                          "(mobile data, some schools or offices). Try joining by address over Tailscale or LAN.";
+            return;
+        }
         if (ready(s.request)) {
             const RoomReply reply = s.request.get();
             if (reply.status == 404) {  // the code expired: get another
@@ -555,14 +566,18 @@ void room_poll(State &s) {
                 s.step_at = now - std::chrono::seconds(3);
                 return;
             }
+            bool added_guest = false;
             for (const auto &[key, value] : reply.lines) {
                 if (key != "guest") continue;
                 const std::size_t a = value.find(' '), b = value.find(' ', a + 1u);
                 if (a == std::string::npos) continue;
                 for (const Endpoint &endpoint : parse_endpoints(value.substr(a + 1u, b - a - 1u)))
-                    if (std::find(s.guest_candidates.begin(), s.guest_candidates.end(), endpoint) == s.guest_candidates.end())
+                    if (std::find(s.guest_candidates.begin(), s.guest_candidates.end(), endpoint) == s.guest_candidates.end()) {
                         s.guest_candidates.push_back(endpoint);
+                        added_guest = true;
+                    }
             }
+            if (added_guest) s.last_beacon = {};  // knock on the new guest's router right away
         }
         if (!s.request.valid() && now - s.last_poll > std::chrono::seconds(1)) {
             const std::string path = "/poll?code=" + s.code + "&token=" + s.token;
@@ -747,7 +762,7 @@ void on_ptp(State &s, const PtpPacket &packet, const std::uint8_t *payload, std:
 // Asking again, sending again what was not acknowledged.
 void ptp_resend(State &s, Clock::time_point now) {
     for (auto &[id, socket] : s.ptp) {
-        if (socket.listening || now - socket.last_send < std::chrono::milliseconds(200)) continue;
+        if (socket.listening || now - socket.last_send < std::chrono::milliseconds(120)) continue;
         if (socket.step == PtpSocket::Step::Connecting) {
             send_ptp(s, socket, kPtpConnect);
             socket.last_send = now;
@@ -824,6 +839,7 @@ void pump(State &s) {
         if (header.version != kVersion) continue;
         if (s.mode == AdhocMode::Join && !s.host_at) {
             s.host_at = from;  // the first of the host's addresses to answer
+            s.error.clear();
             std::cerr << "[adhoc] the host answered from " << endpoint_text(from) << "\n";
         }
         if (s.mode == AdhocMode::Join && !(from == *s.host_at)) {
@@ -984,7 +1000,13 @@ void adhoc_install(psprecomp::Runtime &rt) {
 
     reg(rt, "sceNetAdhoc", 0xE1D621D7u, "sceNetAdhocInit", [](auto &, auto &ctx, auto &) { ok(ctx); });
     reg(rt, "sceNetAdhoc", 0xA62C6F57u, "sceNetAdhocTerm", [](auto &, auto &ctx, State &s) {
+        for (const auto &[id, socket] : s.ptp)
+            if (!socket.listening && socket.step == PtpSocket::Step::Open) send_ptp(s, socket, kPtpClose);
         s.sockets.clear();
+        s.ptp.clear();
+        s.waits.clear();
+        s.replicas.clear();
+        s.game_data.clear();
         ok(ctx);
     });
     reg(rt, "sceNetAdhoc", 0x6F92741Bu, "sceNetAdhocPdpCreate",
@@ -1186,7 +1208,13 @@ void adhoc_install(psprecomp::Runtime &rt) {
                 send_ptp(s, socket, kPtpConnect);
                 socket.last_send = Clock::now();
                 [[fallthrough]];
-            case PtpSocket::Step::Connecting: return not_yet(r, ctx, s, ctx.gpr[5], ctx.gpr[6] != 0u);
+            case PtpSocket::Step::Connecting: {
+                // Rengoku II connects with a 100 ms timeout (fine over PSP Wi-Fi, too short for
+                // internet ping). Non-listening peers answer kPtpRefused immediately, so raising
+                // the floor to 1.5 s lets internet connections succeed without slowing probes.
+                const std::uint32_t timeout_us = ctx.gpr[5] == 0u ? 0u : std::max<std::uint32_t>(ctx.gpr[5], 1500000u);
+                return not_yet(r, ctx, s, timeout_us, ctx.gpr[6] != 0u);
+            }
             }
         });
     // sceNetAdhocPtpSend(id, data*, length*, timeout, flag): queued and sent at once.
@@ -1648,7 +1676,7 @@ std::string adhoc_start_local() {
     for (std::string &text : environment) envp.push_back(text.data());
     envp.push_back(nullptr);
     std::vector<std::string> arguments = g_arguments;
-    if (arguments.empty()) arguments.push_back("SpongeBobNative");
+    if (arguments.empty()) arguments.push_back("Rengoku2Native");
     for (std::string &text : arguments) argv.push_back(text.data());
     argv.push_back(nullptr);
     pid_t pid = 0;
@@ -1698,6 +1726,14 @@ void adhoc_set(AdhocMode mode, const std::string &target, bool online, std::uint
     s.port = port != 0u ? port : kDefaultPort;
     s.name = spongebob_render_configuration().coop.name;
     start(s);
+}
+
+void adhoc_set_name(const std::string &name) {
+    State &s = state();
+    std::lock_guard lock(s.mutex);
+    configure(s);
+    s.name = name.empty() ? "Player" : name;
+    if (s.socket != kNoSocket) send_beacon(s);
 }
 
 }  // namespace spongebob

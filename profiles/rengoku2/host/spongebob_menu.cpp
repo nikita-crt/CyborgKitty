@@ -515,6 +515,127 @@ void developer_menu() {
                           "preview or save it. To find which texture a broken object uses.");
 }
 
+// F1 > Multiplayer: Purgatorium Mode over emulated PSP ad hoc (local two-window,
+// LAN/Tailscale by address, or online with a six-letter room code).
+void multiplayer_menu() {
+    CoopConfiguration &cfg = spongebob_render_configuration_mutable().coop;
+    static char name[32] = "";
+    static bool loaded = false;
+    if (!loaded) {
+        std::snprintf(name, sizeof name, "%s", cfg.name.c_str());
+        loaded = true;
+    }
+
+    ImGui::SeparatorText("Your name");
+    ImGui::SetNextItemWidth(200.0f);
+    if (ImGui::InputText("##mp_name", name, sizeof name)) {
+        cfg.name = name[0] != '\0' ? std::string(name) : "Player";
+        save_spongebob_setting("Coop", "Name", cfg.name);
+        adhoc_set_name(cfg.name);
+    }
+    ImGui::SetItemTooltip("Shown to the other players in Purgatorium Mode.");
+
+    ImGui::SeparatorText("Purgatorium Mode (Ad Hoc)");
+    const AdhocStatus s = adhoc_status();
+    const ImVec4 red(1.0f, 0.45f, 0.4f, 1.0f);
+    const ImVec4 green(0.55f, 0.95f, 0.6f, 1.0f);
+    if (adhoc_seat() == 2) {
+        ImGui::TextUnformatted("This is player 2's window: open Purgatorium Mode > Join Party.");
+        return;
+    }
+    if (s.mode != AdhocMode::Off) {
+        if (adhoc_seat() == 1) ImGui::TextUnformatted("Local: player 2 has the window on the right.");
+        else if (s.mode == AdhocMode::Host) {
+            if (s.online) ImGui::Text("Hosting online (UDP port %u).", s.port);
+            else ImGui::Text("Hosting on LAN / Tailscale (UDP port %u).", s.port);
+        } else {
+            ImGui::Text("Joining %s.", s.target.c_str());
+        }
+        if (s.online && s.mode == AdhocMode::Host) {
+            if (!s.code.empty()) {
+                ImGui::TextColored(green, "Room code: %s", s.code.c_str());
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Copy##mpcode")) ImGui::SetClipboardText(s.code.c_str());
+            } else if (s.waiting_for_code) {
+                ImGui::TextDisabled("Getting a room code...");
+            }
+        }
+        if (s.mode == AdhocMode::Join && !s.host_found && s.error.empty())
+            ImGui::TextDisabled("Looking for the host...");
+        else if (s.mode == AdhocMode::Join && s.host_found)
+            ImGui::TextColored(green, "Connected to the host.");
+        if (!s.error.empty()) {
+            ImGui::PushTextWrapPos(380.0f);
+            ImGui::TextColored(red, "%s", s.error.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        if (s.players.empty()) {
+            ImGui::TextDisabled("Nobody else is here yet.");
+        } else {
+            std::string names;
+            for (const std::string &peer : s.players) names += (names.empty() ? "" : ", ") + peer;
+            ImGui::Text("Here: %s", names.c_str());
+        }
+        if (!s.group.empty()) ImGui::TextDisabled("Ad hoc group: %s", s.group.c_str());
+        ImGui::TextDisabled(s.mode == AdhocMode::Host ? "In the game: Purgatorium Mode > Form New Party."
+                                                      : "In the game: Purgatorium Mode > Join Party.");
+        if (ImGui::Button("Stop##mpstop")) {
+            adhoc_stop_local();
+            adhoc_set(AdhocMode::Off, "", false);
+        }
+        return;
+    }
+
+    static std::string error;
+    static char target_buf[128] = "";
+    const bool has_rooms = !room_server().empty();
+
+    ImGui::BeginDisabled(!has_rooms);
+    if (ImGui::Button("Host online")) {
+        error.clear();
+        adhoc_set(AdhocMode::Host, "", true);
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::TextDisabled(has_rooms ? "Gives a 6-letter room code to share (up to 4 players)."
+                                  : "No room server configured; use Host on LAN.");
+
+    if (ImGui::Button("Host on LAN")) {
+        error.clear();
+        adhoc_set(AdhocMode::Host, "", false);
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("Opens UDP port %u for LAN or Tailscale.", kAdhocDefaultPort);
+
+    ImGui::Spacing();
+    ImGui::SetNextItemWidth(200.0f);
+    ImGui::InputTextWithHint("##mpjoin", "Code (ABCDEF) or IP[:port]", target_buf, sizeof target_buf);
+    ImGui::SameLine();
+    std::string target = target_buf;
+    while (!target.empty() && std::isspace(static_cast<unsigned char>(target.front()))) target.erase(target.begin());
+    while (!target.empty() && std::isspace(static_cast<unsigned char>(target.back()))) target.pop_back();
+    ImGui::BeginDisabled(target.empty());
+    if (ImGui::Button("Join")) {
+        error.clear();
+        if (looks_like_room_code(target))
+            for (char &c : target) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        adhoc_set(AdhocMode::Join, target, false);
+    }
+    ImGui::EndDisabled();
+
+    ImGui::Spacing();
+    if (ImGui::Button("Two players here")) error = adhoc_start_local();
+    ImGui::SameLine();
+    ImGui::TextDisabled("Opens player 2's window (second controller).");
+
+    if (!error.empty()) {
+        ImGui::PushTextWrapPos(380.0f);
+        ImGui::TextColored(red, "%s", error.c_str());
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::TextDisabled("No restart needed. Set this up before opening Purgatorium Mode.");
+}
+
 void draw_menu_bar() {
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu("Cyborg Kitty")) {
@@ -562,6 +683,10 @@ void draw_menu_bar() {
     }
     if (ImGui::BeginMenu("Game")) {
         game_menu();
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Multiplayer")) {
+        multiplayer_menu();
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Developer")) {
@@ -776,6 +901,7 @@ bool menu_build() {
             else if (g_debug_panel == "controls") controls_menu();
             else if (g_debug_panel == "accessibility") accessibility_menu();
             else if (g_debug_panel == "game") game_menu();
+            else if (g_debug_panel == "multiplayer") multiplayer_menu();
             else if (g_debug_panel == "developer") developer_menu();
         }
         ImGui::End();
