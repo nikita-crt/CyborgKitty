@@ -2,6 +2,21 @@
 
 From 0.80.2 down, the entries are Ocean Crab's, the project Cyborg Kitty is forked from.
 
+## 0.3.3 (Cyborg Kitty)
+
+### Added
+- **Multiplayer menu for Purgatorium Mode** (F1 › Multiplayer): set your player name, host online with a 6-letter room
+  code (with a Copy button), host on LAN/Tailscale, join by room code or IP address, or open a local second window
+  (*Two players here*) — all from the menu without restarting the game.
+- **Floor 18 named**: Deucalion's room is named in the floor select, along with room numbers in `PSPRECOMP_FLOOR_AT`.
+
+### Changed
+- **Official Cyborg Kitty logo**: replaced the provisional SVG with the new hand-drawn Cyborg Kitty artwork across the
+  README, launcher, AppImage icon, and Windows icon.
+- **Better internet reliability in Purgatorium Mode**: isolated Cyborg Kitty room codes (`ck-<version>`) from Ocean Crab,
+  raised the ad hoc PTP connect timeout floor for real internet ping, tightened PTP resends, sent NAT hole-punch beacons
+  immediately when peers join, added a strict-NAT hint after 15 seconds, and cleaned up PTP sockets on `sceNetAdhocTerm`.
+
 ## 0.3.2 (Cyborg Kitty)
 
 ### Added
