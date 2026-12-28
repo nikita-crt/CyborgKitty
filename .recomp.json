@@ -19,7 +19,7 @@
   "approach": "Static recompilation (AOT) of the Allegrex MIPS code to C++ on Ocean Crab's HLE runtime and Vulkan renderer",
   "started": "2026-12-17",
   "maintainers": [
-    {"name": "santiagoarce-rgb", "link": "https://github.com/santiagoarce-rgb"}
+    {"name": "nikita-crt", "link": "https://github.com/nikita-crt"}
   ],
   "tags": ["vulkan", "preservation"],
   "notes": "Fork of Ocean Crab (SpongeBob's Truth or Square). Boots; the translator still lacks a few VFPU instructions, and movies (sceMpeg), music (ATRAC3+) and fonts are next."

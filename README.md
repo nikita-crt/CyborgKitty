@@ -12,7 +12,8 @@ The game's MIPS code is translated to C++ ahead of time and compiled for your CP
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)
 ![Vulkan](https://img.shields.io/badge/graphics-Vulkan-AC162C?logo=vulkan&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Built on Ocean Crab](https://img.shields.io/badge/built%20on-Ocean%20Crab-e8453c)](https://github.com/santiagoarce-rgb/OceanCrab)
+[![Crab Recomps](https://img.shields.io/badge/Crab%20Recomps-PSP-e8453c)](https://github.com/topics/crab-recomps)
+[![Built on Ocean Crab](https://img.shields.io/badge/built%20on-Ocean%20Crab-e8453c)](https://github.com/nikita-crt/OceanCrab)
 
 [Status](#status) · [Play it](#play-it) · [How it works](#how-it-works) · [Building from source](#building-from-source) · [Roadmap](#roadmap) · [Credits](#credits)
 
@@ -25,7 +26,7 @@ The game's MIPS code is translated to C++ ahead of time and compiled for your CP
 Cyborg Kitty is a static recompilation of **Rengoku II**, a PSP game from my childhood. It began as a personal
 challenge: get it running natively within a few days.
 
-It is a fork of **[Ocean Crab](https://github.com/santiagoarce-rgb/OceanCrab)**, the SpongeBob's Truth or Square
+It is a fork of **[Ocean Crab](https://github.com/nikita-crt/OceanCrab)**, the SpongeBob's Truth or Square
 recomp, and it reuses Ocean Crab's runtime:
 - the PSPRecomp translator;
 - the Vulkan renderer for the PSP's graphics chip;
@@ -92,7 +93,7 @@ Ocean Crab itself is untouched. Everything specific to Rengoku II lives here, in
 > Linux (x86-64, glibc 2.35 or newer: Ubuntu 22.04 and later) only for now. Early days: the game reaches its first level, but saving, fonts and the rest of the
 > game are still missing.
 
-1. Download **`CyborgKitty-x86_64.AppImage`** from the [latest release](https://github.com/santiagoarce-rgb/CyborgKitty/releases/latest),
+1. Download **`CyborgKitty-x86_64.AppImage`** from the [latest release](https://github.com/nikita-crt/CyborgKitty/releases/latest),
    make it executable (`chmod +x CyborgKitty-x86_64.AppImage`) and open it.
 2. **Choose your game**: the `.iso` of your own Rengoku II, USA version (`ULUS-10127`). If the DLC folder
    (`ULUS10127_DATA0000`) sits next to the `.iso`, it comes along.
@@ -178,7 +179,7 @@ profiles/rengoku2/original/
 ### 2. Build the translator
 
 ```bash
-git clone https://github.com/santiagoarce-rgb/CyborgKitty.git
+git clone https://github.com/nikita-crt/CyborgKitty.git
 cd CyborgKitty
 cmake -S . -B out/kitty -G Ninja -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=rengoku2 -DPSPRECOMP_NATIVE_CPU=ON
 cmake --build out/kitty --target psp_recomp
@@ -219,9 +220,18 @@ To build the launcher and the AppImage yourself: `packaging/appimage/build.sh ou
 3. **Make it nice**: high resolution, widescreen, 60 FPS, controller remapping (much of it already comes from
    Ocean Crab's renderer).
 
+## Crab Recomps
+
+Cyborg Kitty is part of **[Crab Recomps](https://github.com/topics/crab-recomps)**, a family of static PSP recompilations built on Ocean Crab's runtime:
+
+- **[Ocean Crab](https://github.com/nikita-crt/OceanCrab)** — *SpongeBob's Truth or Square*
+- **Cyborg Kitty** — *Rengoku II: The Stairway to H.E.A.V.E.N.* (this repo)
+- **[Spooky Cerberus](https://github.com/nikita-crt/SpookyCerberus)** — *LEGO Harry Potter: Years 1-4*
+- **[Gay Unicorn](https://github.com/nikita-crt/GayUnicorn)** — *Peggle*
+
 ## Credits
 
-- **[Ocean Crab](https://github.com/santiagoarce-rgb/OceanCrab) / PSPRecomp**: the translator and the runtime this
+- **[Ocean Crab](https://github.com/nikita-crt/OceanCrab) / PSPRecomp**: the translator and the runtime this
   project stands on.
 - The renderer, SDL layer and SAS audio come, through Ocean Crab, from
   [elmasas/lcs-recomp](https://github.com/elmasas/lcs-recomp) (MIT).

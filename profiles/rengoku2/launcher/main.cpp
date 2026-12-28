@@ -701,7 +701,7 @@ void Window::eboot_help() {
     ImGui::Dummy({0, 6 * scale_});
     if (ImGui::Button("Get PPSSPP")) open_url("https://www.ppsspp.org/download/");
     ImGui::SameLine();
-    if (ImGui::Button("Guide on GitHub")) open_url("https://github.com/santiagoarce-rgb/CyborgKitty#getting-the-decrypted-eboot");
+    if (ImGui::Button("Guide on GitHub")) open_url("https://github.com/nikita-crt/CyborgKitty#getting-the-decrypted-eboot");
     ImGui::SameLine();
     if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
