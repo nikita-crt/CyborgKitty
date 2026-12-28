@@ -642,7 +642,7 @@ void draw_menu_bar() {
         ImGui::TextDisabled("Cyborg Kitty " CYBORGKITTY_VERSION);
         ImGui::TextDisabled("Rengoku II: The Stairway to H.E.A.V.E.N., native PC recomp");
         // Set by the launcher when it found a newer release (launcher/update.hpp).
-        if (const char *update = std::getenv("OCEANCRAB_UPDATE_AVAILABLE"); update != nullptr && *update != '\0')
+        if (const char *update = std::getenv("CRAB_UPDATE_AVAILABLE"); update != nullptr && *update != '\0')
             ImGui::TextColored(ImVec4(1.f, 0.85f, 0.4f, 1.f), "Cyborg Kitty %s is available: quit, and update it from the launcher.",
                                update);
         if (discord_available()) {  // only in builds with Cyborg Kitty's Discord application
