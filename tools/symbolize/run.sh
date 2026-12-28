@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Regenerate profiles/spongebob/analysis/symbols/ from your decrypted EBOOT.
+# Regenerate profiles/rengoku2/analysis/symbols/ from your decrypted EBOOT.
 # usage: tools/symbolize/run.sh [build-dir]   (default: out/crab)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 build="${1:-$root/out/crab}"
-elf="$root/profiles/spongebob/original/ULUS10478_EBOOT.ELF"
-analysis="$root/profiles/spongebob/analysis"
+elf="$root/profiles/rengoku2/original/ULUS10478_EBOOT.ELF"
+analysis="$root/profiles/rengoku2/analysis"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
