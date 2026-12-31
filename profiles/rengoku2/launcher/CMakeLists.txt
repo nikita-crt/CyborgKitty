@@ -4,7 +4,10 @@
 
 # The generated code must see the same definitions as the engine: they change
 # inline code in the shared headers.
-get_directory_property(RENGOKU_DEFINITIONS COMPILE_DEFINITIONS)
+get_directory_property(RENGOKU_DIR_DEFINITIONS COMPILE_DEFINITIONS)
+get_target_property(RENGOKU_CORE_DEFINITIONS psprecomp_core INTERFACE_COMPILE_DEFINITIONS)
+set(RENGOKU_DEFINITIONS ${RENGOKU_CORE_DEFINITIONS} ${RENGOKU_DIR_DEFINITIONS})
+list(REMOVE_DUPLICATES RENGOKU_DEFINITIONS)
 set(RENGOKU_GAME_FLAGS "")
 foreach(definition IN LISTS RENGOKU_DEFINITIONS)
     string(APPEND RENGOKU_GAME_FLAGS "-D${definition}\n")

@@ -1,4 +1,4 @@
-# check.ps1 <installed folder>: do the launcher and its compiler work on this Windows?
+﻿# check.ps1 <installed folder>: do the launcher and its compiler work on this Windows?
 param([string]$App)
 $ErrorActionPreference = 'Stop'
 
@@ -35,7 +35,7 @@ void register_generated_functions(Runtime &rt) {
 '@ | Set-Content "$work\game.cpp"
 $clang = "$App\toolchain\bin\clang++.exe"
 $base = '--no-default-config', '--target=x86_64-w64-mingw32', '-stdlib=libc++'
-$defines = Get-Content "$App\share\game-flags.txt"
+$defines = @(Get-Content "$App\share\game-flags.txt" | Where-Object { $_ -ne '' })
 # Before PowerShell 7.4 a program's failure does not stop the script.
 & $clang @base -std=c++20 -O1 -DNDEBUG -march=native -w -ffp-contract=off @defines "-I$App\share\include" -c "$work\game.cpp" -o "$work\game.o"
 Assert ($LASTEXITCODE -eq 0) 'the compiler compiles'

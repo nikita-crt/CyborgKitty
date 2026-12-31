@@ -96,7 +96,7 @@ ln -s usr/bin/CyborgKitty "$app/AppRun"
 
 # The bundled compiler must be able to read the headers it came with.
 LD_LIBRARY_PATH="$tools/lib" "$tools/bin/clang++" $(sed "s|@TOOLCHAIN@|$tools|" "$tools/flags.txt") -std=c++20 -O1 -DNDEBUG -fPIC -march=native \
-    -I"$source_dir/include" -fsyntax-only "$stub"
+    -I"$source_dir/crab-core/include" -fsyntax-only "$stub"
 
 appimagetool=${APPIMAGETOOL:-$(command -v appimagetool || true)}
 if [ -z "$appimagetool" ]; then
