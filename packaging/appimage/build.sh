@@ -57,7 +57,7 @@ stub="$out/stub.cpp"
 printf '#include <%s>\n' psprecomp/runtime.hpp psprecomp/guest_memory.hpp bit cmath cstdint limits > "$stub"
 # Some headers are only read when optimizing, or for newer processors.
 for flags in "" "-O1 -DNDEBUG -fPIC" "-O1 -DNDEBUG -fPIC -march=x86-64-v2" "-O1 -DNDEBUG -fPIC -march=x86-64-v4"; do
-    "$CLANG" -std=c++20 $flags -I"$source_dir/include" -M "$stub"
+    "$CLANG" -std=c++20 $flags -I"$source_dir/crab-core/include" -M "$stub"
 done | tr -d '\\' | tr ' ' '\n' | sort -u | while read -r header; do
     [ -f "$header" ] || continue
     path=$(realpath -s "$header")
