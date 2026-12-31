@@ -695,7 +695,8 @@ void send_ptp_reply(State &s, const PtpPacket &to, std::uint8_t kind) {
 
 PtpSocket *ptp_connection(State &s, const PtpPacket &packet) {
     for (auto &[id, socket] : s.ptp)
-        if (!socket.listening && socket.port == packet.destination_port && socket.remote == packet.source &&
+        if (!socket.listening && socket.step != PtpSocket::Step::Gone &&
+            socket.port == packet.destination_port && socket.remote == packet.source &&
             socket.remote_port == packet.source_port)
             return &socket;
     return nullptr;
@@ -714,31 +715,36 @@ void on_ptp(State &s, const PtpPacket &packet, const std::uint8_t *payload, std:
         for (auto &[id, listener] : s.ptp) {
             if (!listener.listening || listener.port != packet.destination_port) continue;
             if (listener.backlog.size() >= listener.backlog_max) {
-                if (trace()) std::cerr << tag() << "PTP: backlog full on port " << listener.port << "\n";
+                std::cerr << tag() << "PTP: backlog full on port " << listener.port << "\n";
                 break;
             }
             const std::uint32_t made = s.next_socket++;
             listener.backlog.push_back(made);
-            PtpSocket &socket = s.ptp[made];  // `listener` may move: not used after this
-            socket.port = packet.destination_port;
-            socket.remote = packet.source;
-            socket.remote_port = packet.source_port;
-            socket.step = PtpSocket::Step::Open;
-            send_ptp(s, socket, kPtpAccepted);
-            if (trace()) std::cerr << tag() << "PTP: " << mac_text(packet.source) << " connected to port " << packet.destination_port << "\n";
+            PtpSocket &made_socket = s.ptp[made];  // `listener` may move: not used after this
+            made_socket.port = packet.destination_port;
+            made_socket.remote = packet.source;
+            made_socket.remote_port = packet.source_port;
+            made_socket.step = PtpSocket::Step::Open;
+            send_ptp(s, made_socket, kPtpAccepted);
+            std::cerr << tag() << "PTP: " << mac_text(packet.source) << ":" << packet.source_port
+                      << " connected to port " << packet.destination_port << "\n";
             return;
         }
-        if (trace()) std::cerr << tag() << "PTP: refused " << mac_text(packet.source) << " (port " << packet.destination_port << ")\n";
+        std::cerr << tag() << "PTP: refused " << mac_text(packet.source) << ":" << packet.source_port
+                  << " (port " << packet.destination_port << ")\n";
         send_ptp_reply(s, packet, kPtpRefused);
         return;
     case kPtpAccepted:
         if (socket != nullptr && socket->step == PtpSocket::Step::Connecting) {
             socket->step = PtpSocket::Step::Open;
-            if (trace()) std::cerr << tag() << "PTP: connected to " << mac_text(packet.source) << " port " << packet.source_port << "\n";
+            std::cerr << tag() << "PTP: connected to " << mac_text(packet.source) << " port " << packet.source_port << "\n";
         }
         return;
     case kPtpRefused:
-        if (socket != nullptr && socket->step == PtpSocket::Step::Connecting) socket->step = PtpSocket::Step::Refused;
+        if (socket != nullptr && socket->step == PtpSocket::Step::Connecting) {
+            socket->step = PtpSocket::Step::Refused;
+            std::cerr << tag() << "PTP: refused by " << mac_text(packet.source) << " port " << packet.source_port << "\n";
+        }
         return;
     case kPtpData:
         if (socket == nullptr || socket->step != PtpSocket::Step::Open) return;
@@ -746,14 +752,19 @@ void on_ptp(State &s, const PtpPacket &packet, const std::uint8_t *payload, std:
             socket->incoming.insert(socket->incoming.end(), payload, payload + size);
             ++socket->expected;
         }
-        send_ptp(s, *socket, kPtpAck, 0u, socket->expected - 1u);  // what arrived so far, in order
+        // Only send a cumulative ACK once at least seq 0 has arrived; otherwise
+        // (expected - 1u) underflows to 0xFFFFFFFF and makes the sender drop seq 0 forever!
+        if (socket->expected > 0u) send_ptp(s, *socket, kPtpAck, 0u, socket->expected - 1u);
         return;
     case kPtpAck:
         if (socket == nullptr) return;
         while (!socket->unacked.empty() && socket->unacked.front().first <= packet.ack) socket->unacked.pop_front();
         return;
     case kPtpClose:
-        if (socket != nullptr) socket->step = PtpSocket::Step::Gone;
+        if (socket != nullptr) {
+            socket->step = PtpSocket::Step::Gone;
+            std::cerr << tag() << "PTP: closed by " << mac_text(packet.source) << ":" << packet.source_port << "\n";
+        }
         return;
     default: return;
     }
