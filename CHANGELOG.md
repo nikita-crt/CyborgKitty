@@ -2,6 +2,17 @@
 
 From 0.80.2 down, the entries are Ocean Crab's, the project Cyborg Kitty is forked from.
 
+## 0.3.4 (Cyborg Kitty)
+
+### Fixed
+- **Purgatorium Mode PTP ACK underflow**: when `seq = 0` arrived out of order, `expected - 1u` wrapped to `0xFFFFFFFF`
+  and made the sender drop unacked packets forever, stalling lobbies over the internet (especially with 3+ players).
+- **PTP reconnects**: closed (`Step::Gone`) sockets no longer block new connections on the same port tuple.
+- **Windows/AppImage packaging**: install `psprecomp` headers from `crab-core/include`.
+
+### Added
+- **PTP lifecycle logging**: `game.log` now always records key PTP connect/accept/refuse/close/backlog events.
+
 ## 0.3.3 (Cyborg Kitty)
 
 ### Added
